@@ -1,7 +1,7 @@
 export const environment = {
   production: true,
   appName: 'HireConnect',
-  gatewayUrl: 'http://localhost:8080',
-  authDirectUrl: 'http://localhost:8081',
-  oauthCallbackUrl: 'http://localhost:4200/oauth2/callback',
+  gatewayUrl: 'https://hireconnect-api-gateway-service.onrender.com',
+  authDirectUrl: 'https://hireconnect-auth-service.onrender.com',
+  oauthCallbackUrl: 'https://hireconnect-hkvz.onrender.com/oauth2/callback',
 };

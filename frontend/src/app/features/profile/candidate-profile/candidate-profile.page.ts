@@ -3,12 +3,14 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { catchError, finalize, map, of } from 'rxjs';
 
+import { COUNTRY_CODES, INDIA_CITIES_BY_STATE, INDIA_STATES } from '../../../core/constants/location.constants';
 import { CandidateProfileRequest, ProfileResponse } from '../../../core/models/profile.models';
 import { ProfileService } from '../../../core/services/profile.service';
 import { SessionService } from '../../../core/services/session.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ViewerProfileService } from '../../../core/services/viewer-profile.service';
 import { getErrorMessage } from '../../../core/utils/http-error.util';
+import { indianMobileValidator } from '../../../core/validators/phone.validator';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 
 type AddressForm = FormGroup;
@@ -109,19 +111,6 @@ type AddressForm = FormGroup;
               </div>
 
               <div class="resume-row">
-                <span class="material-symbols-rounded">article</span>
-                <div>
-                  <label>Resume</label>
-                  @if (existingProfile()!.resumeUrl) {
-                    <strong>{{ resumeFileName() }}</strong>
-                    <a [href]="existingProfile()!.resumeUrl!" target="_blank" rel="noreferrer">Preview</a>
-                  } @else {
-                    <strong>Not added</strong>
-                  }
-                </div>
-              </div>
-
-              <div class="resume-row">
                 <span class="material-symbols-rounded">link</span>
                 <div>
                   <label>Resume URL</label>
@@ -216,9 +205,16 @@ type AddressForm = FormGroup;
               </div>
               <div class="field-block">
                 <label for="mobile">Mobile</label>
-                <input id="mobile" type="number" formControlName="mobile" placeholder="9876543210" />
+                <div class="phone-field">
+                  <select formControlName="countryCode" aria-label="Country code">
+                    @for (country of countryCodes; track country.code) {
+                      <option [value]="country.code">{{ country.code }} {{ country.label }}</option>
+                    }
+                  </select>
+                  <input id="mobile" inputmode="numeric" maxlength="10" formControlName="mobile" placeholder="9876543210" />
+                </div>
                 @if (showError('mobile')) {
-                  <small>Mobile must be a positive number.</small>
+                  <small>Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.</small>
                 }
               </div>
               <div class="field-block">
@@ -282,11 +278,21 @@ type AddressForm = FormGroup;
                       </div>
                       <div class="field-block">
                         <label>City</label>
-                        <input formControlName="city" />
+                        <select formControlName="city">
+                          <option value="">Select city</option>
+                          @for (city of citiesFor($index); track city) {
+                            <option [value]="city">{{ city }}</option>
+                          }
+                        </select>
                       </div>
                       <div class="field-block">
                         <label>State</label>
-                        <input formControlName="state" />
+                        <select formControlName="state" (change)="onStateChange($index)">
+                          <option value="">Select state</option>
+                          @for (state of states; track state) {
+                            <option [value]="state">{{ state }}</option>
+                          }
+                        </select>
                       </div>
                       <div class="field-block">
                         <label>Pincode</label>
@@ -334,11 +340,15 @@ export class CandidateProfilePageComponent {
   protected readonly errorMessage = signal('');
   protected readonly submitted = signal(false);
   protected readonly userEmail = computed(() => this.session.user()?.email ?? '');
+  protected readonly registeredFullName = computed(() => this.session.user()?.fullName ?? '');
+  protected readonly countryCodes = COUNTRY_CODES;
+  protected readonly states = INDIA_STATES;
 
   protected readonly form = this.fb.nonNullable.group({
     fullName: ['', [Validators.required]],
     email: [this.userEmail(), [Validators.required, Validators.email]],
-    mobile: [0, [Validators.required, Validators.min(1)]],
+    countryCode: ['+91'],
+    mobile: ['', [indianMobileValidator()]],
     dob: [''],
     gender: [''],
     skillsText: ['', [Validators.required]],
@@ -348,6 +358,7 @@ export class CandidateProfilePageComponent {
   });
 
   constructor() {
+    this.form.controls.fullName.setValue(this.registeredFullName());
     this.form.controls.email.setValue(this.userEmail());
     this.loadProfile();
   }
@@ -540,7 +551,8 @@ export class CandidateProfilePageComponent {
     this.form.patchValue({
       fullName: profile.fullName ?? '',
       email: profile.email ?? this.userEmail(),
-      mobile: Number(profile.mobile ?? 0),
+      countryCode: '+91',
+      mobile: profile.mobile ? String(profile.mobile) : '',
       dob: profile.dob ?? '',
       gender: profile.gender ?? '',
       skillsText: profile.skills.join(', '),
@@ -561,6 +573,20 @@ export class CandidateProfilePageComponent {
       state: [address?.state ?? '', [Validators.required]],
       pincode: [Number(address?.pincode ?? 0), [Validators.required, Validators.min(100000), Validators.max(999999)]],
     });
+  }
+
+  protected citiesFor(index: number): string[] {
+    const state = String(this.addresses.at(index)?.get('state')?.value ?? '');
+    return INDIA_CITIES_BY_STATE[state] ?? [];
+  }
+
+  protected onStateChange(index: number): void {
+    const group = this.addresses.at(index);
+    const cityControl = group?.get('city');
+    const cities = this.citiesFor(index);
+    if (cityControl && !cities.includes(String(cityControl.value ?? ''))) {
+      cityControl.setValue('');
+    }
   }
 
   private parseList(value: string): string[] {

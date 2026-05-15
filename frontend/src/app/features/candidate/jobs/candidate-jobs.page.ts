@@ -84,7 +84,7 @@ import { StatusPillComponent } from '../../../shared/components/status-pill/stat
                 <div>
                   <span class="eyebrow">{{ job.category }}</span>
                   <h2>{{ job.title }}</h2>
-                  <p>{{ job.location }} | {{ job.type }}</p>
+                  <p>{{ job.companyName || 'Company not added' }} | {{ job.location }} | {{ job.type }}</p>
                 </div>
                 <app-status-pill [label]="job.status" />
               </div>
